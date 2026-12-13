@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_label">Lumen - Bouton Accueil</string>
+    <string name="a11y_desc">Le bouton Accueil de la télécommande ouvre Lumen. Ce service surveille uniquement la touche Accueil et l’application ouverte (pour la rangée Récents). Il ne peut pas lire le contenu de l’écran et n’a pas accès à Internet.</string>
+    <string name="dream_label">Horloge Lumen</string>
+
+    <string name="section_recent">Récents</string>
+    <string name="section_all_apps">Toutes les applis</string>
+    <string name="credit">Lumen · Développé par Ponkoj Shill</string>
+    <string name="pill_inputs">Entrées</string>
+    <string name="pill_home">Home</string>
+    <string name="pill_settings">Réglages</string>
+    <string name="pill_network">Réseau</string>
+    <string name="move_title">◀  Déplacer %1$s  ▶</string>
+
+    <string name="greet_morning">Bonjour</string>
+    <string name="greet_afternoon">Bon après-midi</string>
+    <string name="greet_evening">Bonsoir</string>
+    <string name="greet_night">Bonne nuit</string>
+
+    <string name="net_offline">Hors ligne</string>
+    <string name="net_ethernet">Ethernet</string>
+    <string name="net_wifi">Wi-Fi</string>
+    <string name="net_wifi_good">Wi-Fi bon</string>
+    <string name="net_wifi_weak">Wi-Fi faible</string>
+    <string name="net_online">En ligne</string>
+
+    <string name="cond_clear">Ciel dégagé</string>
+    <string name="cond_sunny">Ensoleillé</string>
+    <string name="cond_partly_cloudy">Partiellement nuageux</string>
+    <string name="cond_cloudy">Nuageux</string>
+    <string name="cond_foggy">Brouillard</string>
+    <string name="cond_drizzling">Bruine</string>
+    <string name="cond_raining">Pluie</string>
+    <string name="cond_snowing">Neige</string>
+    <string name="cond_stormy">Orage</string>
+    <string name="temp_c">%1$d °C</string>
+    <string name="temp_f">%1$d °F</string>
+    <string name="detail_feels_like">Ressenti %1$s</string>
+    <string name="speed_kmh">%1$d km/h</string>
+    <string name="speed_mph">%1$d mph</string>
+    <string name="tag_windy">Venteux %1$s</string>
+    <string name="tag_heatwave">Canicule</string>
+    <string name="tag_very_hot">Très chaud</string>
+    <string name="tag_bitter_cold">Froid glacial</string>
+    <string name="tag_freezing">Gel</string>
+    <string name="tag_very_humid">Très humide</string>
+    <string name="detail_uv">UV %1$d %2$s</string>
+    <string name="uv_low">faible</string>
+    <string name="uv_moderate">modéré</string>
+    <string name="uv_high">élevé</string>
+    <string name="uv_very_high">très élevé</string>
+    <string name="uv_extreme">extrême</string>
+    <string name="detail_humidity">Humidité %1$d %%</string>
+    <string name="toast_weather_not_found">Météo : « %1$s » introuvable</string>
+
+    <string name="status_sleep_in">Veille dans %1$d min</string>
+    <string name="data_gb">%1$s Go</string>
+    <string name="data_mb">%1$s Mo</string>
+    <string name="data_today">%1$s aujourd’hui</string>
+
+    <string name="menu_add_favorite">Ajouter aux favoris</string>
+    <string name="menu_remove_favorite">Retirer des favoris</string>
+    <string name="menu_move">Déplacer</string>
+    <string name="menu_rename">Renommer</string>
+    <string name="menu_hide">Masquer</string>
+    <string name="menu_app_info">Infos sur l’appli</string>
+    <string name="toast_move_hint">Gauche / Droite pour déplacer, OK pour terminer</string>
+    <string name="title_rename_app">Renommer %1$s</string>
+    <string name="hint_rename_app">Laisser vide pour revenir au nom d’origine</string>
+    <string name="toast_app_hidden">%1$s est masquée. Réglages → Applis masquées pour la réafficher.</string>
+    <string name="toast_cant_open_app">Impossible d’ouvrir cette appli</string>
+
+    <string name="input_default">Entrée</string>
+    <string name="title_inputs">Entrées</string>
+    <string name="title_rename_which_input">Quelle entrée renommer ?</string>
+    <string name="title_input_name">Nom pour %1$s</string>
+    <string name="hint_input_name">ex. PS5, Box TV</string>
+
+    <string name="title_network">Réseau</string>
+    <string name="net_connection">Connexion : %1$s</string>
+    <string name="net_signal">Signal : %1$d %%</string>
+    <string name="net_link_speed">Débit de liaison : %1$d Mbit/s</string>
+    <string name="net_band">Bande : %1$s</string>
+    <string name="band_5ghz">5 GHz</string>
+    <string name="band_24ghz">2,4 GHz</string>
+    <string name="net_used">Utilisé : %1$s</string>
+    <string name="btn_wifi_settings">Paramètres Wi-Fi</string>
+
+    <string name="settings_title">Réglages</string>
+    <string name="header_weather_info">Météo et infos</string>
+    <string name="header_home_screen">Écran d’accueil</string>
+    <string name="header_tv">TV</string>
+    <string name="value_on">Activé</string>
+    <string name="value_off">Désactivé</string>
+    <string name="set_weather">Météo : %1$s</string>
+    <string name="set_city">Ville : %1$s</string>
+    <string name="value_not_set">non définie</string>
+    <string name="set_units">Unités : %1$s</string>
+    <string name="unit_c">°C</string>
+    <string name="unit_f">°F</string>
+    <string name="set_clock">Horloge : %1$s</string>
+    <string-array name="clock_formats">
+        <item>12 heures</item>
+        <item>24 heures</item>
+        <item>12 heures, sans AM/PM</item>
+    </string-array>
+    <string name="set_language">Langue : %1$s</string>
+    <string name="language_system">Langue du système (%1$s)</string>
+    <string name="value_language_system">Système (%1$s)</string>
+    <string name="header_translations">Traductions disponibles</string>
+    <string name="language_not_translated">Pas encore traduite</string>
+    <string name="title_language">Langue</string>
+    <string name="set_upload">Envoyer une photo depuis le téléphone</string>
+    <string name="set_background">Fond d’écran : %1$s</string>
+    <string name="value_forest">Forêt</string>
+    <string name="set_live_scene">Scène animée : %1$s</string>
+    <string name="value_time_weather">Heure + météo</string>
+    <string name="value_always_snow">Toujours sous la neige</string>
+    <string name="set_hidden_apps">Applis masquées</string>
+    <string name="set_rename_inputs">Renommer les entrées</string>
+    <string name="set_nav_sounds">Sons de navigation : %1$s</string>
+    <string name="set_sleep_timer">Minuteur de veille</string>
+    <string name="set_sleep_left">Minuteur de veille · %1$d min restantes</string>
+    <string name="set_screensaver">Économiseur d’écran</string>
+    <string name="set_tv_settings">Paramètres de la TV</string>
+    <string name="set_home_button">Configurer le bouton Accueil</string>
+    <string name="set_open_google_home">Ouvrir l’accueil Google TV</string>
+    <string name="set_about">À propos de Lumen</string>
+    <string name="about_title">Lumen %1$s</string>
+    <string name="about_message">Un écran d’accueil épuré pour Google TV.\nDéveloppé par Ponkoj Shill.\n\nAppuyez longuement sur OK sur une appli pour l’ajouter aux favoris, la déplacer, la renommer ou la masquer.\nInternet sert uniquement à la météo, qui est facultative.</string>
+
+    <string name="title_city">Votre ville</string>
+    <string name="hint_city">ex. Rennes, Lyon, Bruxelles</string>
+
+    <string name="toast_no_hidden">Aucune appli masquée</string>
+    <string name="title_unhide">Choisissez une appli à réafficher</string>
+
+    <string name="title_sleep">Minuteur de veille</string>
+    <string name="sleep_off">Désactivé</string>
+    <plurals name="sleep_option">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="toast_sleep">
+        <item quantity="one">La TV se mettra en veille dans %d minute</item>
+        <item quantity="other">La TV se mettra en veille dans %d minutes</item>
+    </plurals>
+    <string name="toast_sleep_needs_service">Le minuteur de veille a besoin du service « Lumen - Bouton Accueil »</string>
+
+    <string name="title_home_button">Bouton Accueil</string>
+    <string name="home_button_on">Le bouton Accueil de la télécommande ouvre Lumen.</string>
+    <string name="home_button_off">Pour que le bouton Accueil de la télécommande ouvre Lumen, activez « %1$s » dans les paramètres d’accessibilité.</string>
+    <string name="btn_accessibility_settings">Paramètres d’accessibilité</string>
+    <string name="toast_google_home_panel_missing">Le panneau Google Home n’est pas disponible sur cette TV</string>
+    <string name="toast_google_home_missing">Accueil Google TV introuvable</string>
+
+    <string name="toast_connect_wifi">Connectez d’abord la TV au réseau</string>
+    <string name="title_upload">Envoyer une photo depuis le téléphone</string>
+    <string name="upload_instructions">Sur votre téléphone (connecté au même réseau Wi-Fi), ouvrez cette adresse dans le navigateur, choisissez une photo et appuyez sur Envoyer à la TV.\n\nEn attente d’une photo…</string>
+    <string name="upload_received">Bien reçu ! « %1$s » est maintenant votre fond d’écran.\nEnvoyez-en une autre, ou appuyez sur Terminé.</string>
+    <string name="web_intro">Envoyez une photo à votre TV pour en faire le fond d’écran.</string>
+    <string name="web_send">Envoyer à la TV</string>
+    <string name="web_tip">Les photos en format paysage rendent mieux.</string>
+    <string name="web_too_large">Cette photo est trop lourde (25 Mo maximum).</string>
+    <string name="web_done">C’est fait ! Votre photo est sur la TV. Vous pouvez en envoyer une autre.</string>
+    <string name="web_bad_file">Impossible de lire ce fichier. Essayez une photo JPG ou PNG.</string>
+
+    <string name="title_background">Fond d’écran</string>
+    <string name="bg_builtin">Forêt brumeuse (intégrée)</string>
+    <string name="toast_add_pictures">Ajoutez vos photos dans %1$s</string>
+    <string name="bg_folder_fallback">le dossier des fonds d’écran</string>
+
+    <string name="btn_ok">OK</string>
+    <string name="btn_save">Enregistrer</string>
+    <string name="btn_cancel">Annuler</string>
+    <string name="btn_close">Fermer</string>
+    <string name="btn_done">Terminé</string>
+    <string name="toast_couldnt_open">Impossible d’ouvrir cet élément</string>
+</resources>

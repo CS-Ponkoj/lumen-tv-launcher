@@ -31,7 +31,7 @@
     </queries>
 
     <application
-        android:label="Lumen"
+        android:label="@string/app_name"
         android:icon="@drawable/icon"
         android:banner="@drawable/banner"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
@@ -61,7 +61,7 @@
 
         <service
             android:name=".HomeButtonService"
-            android:label="Lumen - Home button"
+            android:label="@string/a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -82,7 +82,7 @@
 
         <service
             android:name=".ClockDream"
-            android:label="Lumen clock"
+            android:label="@string/dream_label"
             android:permission="android.permission.BIND_DREAM_SERVICE"
             android:exported="true">
             <intent-filter>

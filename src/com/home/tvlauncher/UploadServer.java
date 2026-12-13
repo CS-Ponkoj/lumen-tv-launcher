@@ -20,11 +20,14 @@ final class UploadServer {
     static final int PORT = 8765;
     private static final int MAX = 25 * 1024 * 1024;
 
+    private final android.content.res.Resources res;
     private final File dir;
     private final Listener listener;
     private volatile ServerSocket server;
 
-    UploadServer(File dir, Listener listener) {
+    /** @param c a Context in Lumen's language: the phone page is shown in it */
+    UploadServer(android.content.Context c, File dir, Listener listener) {
+        this.res = c.getResources();
         this.dir = dir;
         this.listener = listener;
     }
@@ -58,15 +61,15 @@ final class UploadServer {
             int len = intHeader(head, "content-length");
             String type = header(head, "content-type");
             int b = type.indexOf("boundary=");
-            if (len <= 0 || len > MAX || b < 0) { reply(out, page("That picture is too large (max 25 MB).")); return; }
+            if (len <= 0 || len > MAX || b < 0) { reply(out, page(res.getString(R.string.web_too_large))); return; }
             String boundary = "--" + type.substring(b + 9).replace("\"", "").trim();
             byte[] body = readN(in, len);
             File saved = savePart(body, boundary);
             if (saved != null) {
                 listener.onPicture(saved);
-                reply(out, page("Done! Your picture is now on the TV. You can send another."));
+                reply(out, page(res.getString(R.string.web_done)));
             } else {
-                reply(out, page("Couldn't read that file. Try a JPG or PNG photo."));
+                reply(out, page(res.getString(R.string.web_bad_file)));
             }
         } else {
             reply(out, page(null));
@@ -96,20 +99,25 @@ final class UploadServer {
         return null;
     }
 
-    private static String page(String note) {
-        String msg = note == null ? "" : "<p class=n>" + note + "</p>";
-        return "<!doctype html><html><head><meta charset=utf-8>"
+    private String page(String note) {
+        String msg = note == null ? "" : "<p class=n>" + html(note) + "</p>";
+        String lang = res.getConfiguration().getLocales().get(0).getLanguage();
+        return "<!doctype html><html lang=" + lang + "><head><meta charset=utf-8>"
                 + "<meta name=viewport content='width=device-width,initial-scale=1'><title>Lumen</title>"
                 + "<style>body{font-family:sans-serif;background:#201a22;color:#fff;margin:0;padding:28px;text-align:center}"
                 + "h1{font-weight:500;font-size:24px}p{color:#ddd;line-height:1.5}"
                 + ".n{background:#ffffff1a;border-radius:12px;padding:12px}"
                 + "input[type=file]{margin:18px 0;color:#ddd;width:100%}"
                 + "button{background:#fff;color:#201a22;border:0;border-radius:24px;padding:14px 28px;font-size:17px}"
-                + "</style></head><body><h1>Lumen</h1><p>Send a photo to your TV as the background.</p>" + msg
+                + "</style></head><body><h1>Lumen</h1><p>" + html(res.getString(R.string.web_intro)) + "</p>" + msg
                 + "<form method=post enctype=multipart/form-data>"
                 + "<input type=file name=photo accept='image/*' required><br>"
-                + "<button type=submit>Send to TV</button></form>"
-                + "<p style='font-size:13px;color:#aaa'>Landscape photos look best.</p></body></html>";
+                + "<button type=submit>" + html(res.getString(R.string.web_send)) + "</button></form>"
+                + "<p style='font-size:13px;color:#aaa'>" + html(res.getString(R.string.web_tip)) + "</p></body></html>";
+    }
+
+    private static String html(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static void reply(OutputStream out, String html) throws Exception {

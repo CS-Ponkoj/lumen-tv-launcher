@@ -28,10 +28,18 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Google TV's smart-home panel, behind the Home pill -->
+        <intent>
+            <action android:name="com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME" />
+        </intent>
+        <!-- Google TV's own home screen, for Settings → Open Google TV home -->
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <!-- Android TV Settings: its screensaver screen has no public action -->
+        <package android:name="com.android.tv.settings" />
     </queries>
 
     <application
-        android:label="Lumen"
+        android:label="@string/app_name"
         android:icon="@drawable/icon"
         android:banner="@drawable/banner"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
@@ -61,7 +69,7 @@
 
         <service
             android:name=".HomeButtonService"
-            android:label="Lumen - Home button"
+            android:label="@string/a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -82,7 +90,7 @@
 
         <service
             android:name=".ClockDream"
-            android:label="Lumen clock"
+            android:label="@string/dream_label"
             android:permission="android.permission.BIND_DREAM_SERVICE"
             android:exported="true">
             <intent-filter>

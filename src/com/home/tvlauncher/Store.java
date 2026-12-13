@@ -59,7 +59,7 @@ final class Store {
         else p.edit().putString("input_" + id, name.trim()).apply();
     }
 
-    // ---- clock, sounds, data usage, room ----
+    // ---- clock, sounds, data usage, language ----
     /** 0 = 12-hour with AM/PM, 1 = 24-hour, 2 = 12-hour without AM/PM. */
     int timeFormat() { return p.getInt("time_format", 2); }
     void setTimeFormat(int f) { p.edit().putInt("time_format", f).apply(); }
@@ -81,8 +81,9 @@ final class Store {
     void setFeel(float feels, float wind, float gust) {
         p.edit().putFloat("weather_feels", feels).putFloat("weather_wind", wind).putFloat("weather_gust", gust).apply();
     }
-    String roomName() { return p.getString("room_name", "Living room"); }
-    void setRoomName(String n) { p.edit().putString("room_name", n).apply(); }
+    /** Language tag chosen in Settings → Language ("" = the TV's language). See {@link Lang}. */
+    String language() { return p.getString("language", ""); }
+    void setLanguage(String tag) { p.edit().putString("language", tag).apply(); }
 
     // ---- weather (opt-in) ----
     boolean weatherOn() { return p.getBoolean("weather_on", true); }
@@ -102,12 +103,18 @@ final class Store {
     void setWeatherLocation(String lat, String lon, String place) {
         p.edit().putString("weather_lat", lat).putString("weather_lon", lon).putString("weather_place", place).apply();
     }
-    /** Fahrenheit by default (a one-time switch moves older installs over). */
+    /** Fahrenheit where the TV's region uses it, Celsius elsewhere (decided once; Settings → Units changes it). */
     boolean weatherFahrenheit() {
         if (!p.getBoolean("units_f_default", false)) {
-            p.edit().putBoolean("units_f_default", true).putBoolean("weather_f", true).putLong("weather_time", 0).apply();
+            p.edit().putBoolean("units_f_default", true).putBoolean("weather_f", fahrenheitRegion())
+                    .putLong("weather_time", 0).apply();
         }
-        return p.getBoolean("weather_f", true);
+        return p.getBoolean("weather_f", fahrenheitRegion());
+    }
+
+    private static boolean fahrenheitRegion() {
+        String country = Lang.systemLocale().getCountry();
+        return java.util.Arrays.asList("US", "LR", "MM", "BS", "BZ", "KY", "PW").contains(country);
     }
     void setWeatherFahrenheit(boolean f) { p.edit().putBoolean("weather_f", f).apply(); }
     float weatherTemp() { return p.getFloat("weather_temp", 0); }

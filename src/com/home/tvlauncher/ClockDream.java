@@ -18,6 +18,11 @@ import java.util.Random;
  * so no pixels stay lit in one place.
  */
 public class ClockDream extends DreamService {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));   // the date in Lumen's language
+    }
+
     private static final long MOVE_EVERY_MS = 30_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -55,8 +60,9 @@ public class ClockDream extends DreamService {
         clock.addView(time);
 
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE, MMMM d");
-        date.setFormat24Hour("EEEE, MMMM d");
+        String dateFormat = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEMMMMd");
+        date.setFormat12Hour(dateFormat);
+        date.setFormat24Hour(dateFormat);
         date.setTextColor(0x80FFFFFF);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         clock.addView(date);

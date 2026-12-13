@@ -117,6 +117,14 @@ public class MainActivity extends Activity {
     // ================================================================== lifecycle
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    /** Settings row to show again after the screen is recreated in a new language (0 = none). */
+    private static int panelAfterRecreate;
+
+    @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
@@ -148,6 +156,11 @@ public class MainActivity extends Activity {
         BootReceiver.enableHomeButton(this);   // also when Lumen opens, in case the boot broadcast was missed
         rebuild();
         handler.post(minuteTick);
+        if (panelAfterRecreate != 0) {
+            lastPanelId = panelAfterRecreate;
+            panelAfterRecreate = 0;
+            openPanel();
+        }
     }
 
     @Override
@@ -250,12 +263,12 @@ public class MainActivity extends Activity {
         List<String> rec = visible(store.recents());
         rec.removeAll(favs);
         if (!rec.isEmpty()) {
-            content.addView(sectionTitle("Recent"));
+            content.addView(sectionTitle(getString(R.string.section_recent)));
             content.addView(smallRow(rec));
         }
 
         // 4. All apps
-        content.addView(sectionTitle("All apps"));
+        content.addView(sectionTitle(getString(R.string.section_all_apps)));
         List<App> all = new ArrayList<>();
         List<String> hidden = store.hidden();
         for (App a : apps.values()) if (!hidden.contains(a.pkg)) all.add(a);
@@ -270,7 +283,7 @@ public class MainActivity extends Activity {
 
         // 5. Credit
         TextView credit = new TextView(this);
-        credit.setText("Lumen · Developed by Ponkoj Shill");
+        credit.setText(R.string.credit);
         credit.setTextColor(0x80FFFFFF);
         credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         credit.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -310,12 +323,21 @@ public class MainActivity extends Activity {
         time.setShadowLayer(dp(8), 0, dp(1), 0x66000000);
         timeRow.addView(time);
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE, d MMMM");
-        date.setFormat24Hour("EEEE, d MMMM");
+        String dateFormat = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM");
+        date.setFormat12Hour(dateFormat);
+        date.setFormat24Hour(dateFormat);
         date.setTextColor(0xF2FFFFFF);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         date.setShadowLayer(dp(6), 0, dp(1), 0x66000000);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+        // Long dates ("miércoles, 13 de septiembre") stay on one line: shrink the text to fit.
+        date.setSingleLine(true);
+        date.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fitDate((TextView) v));
+        date.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) { fitDate(date); }
+        });
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
         dlp.leftMargin = dp(20);
         dlp.bottomMargin = dp(9);
         timeRow.addView(date, dlp);
@@ -353,6 +375,37 @@ public class MainActivity extends Activity {
         return col;
     }
 
+    /** A single-choice row in the TV dialog style: radio on the left, themed colours. */
+    private TextView choiceRow(android.content.Context themed) {
+        android.widget.CheckedTextView row = new android.widget.CheckedTextView(themed);
+        android.content.res.TypedArray a = themed.obtainStyledAttributes(new int[]{
+                android.R.attr.listChoiceIndicatorSingle, android.R.attr.textColorAlertDialogListItem});
+        android.graphics.drawable.Drawable radio = a.getDrawable(0);
+        android.content.res.ColorStateList color = a.getColorStateList(1);
+        a.recycle();
+        row.setCheckMarkDrawable(null);
+        row.setCompoundDrawablesRelativeWithIntrinsicBounds(radio, null, null, null);
+        row.setCompoundDrawablePadding(dp(20));
+        if (color != null) row.setTextColor(color);
+        row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(dp(48));
+        row.setPadding(dp(24), dp(8), dp(24), dp(8));
+        row.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, -2));
+        return row;
+    }
+
+    private void fitDate(TextView date) {
+        int avail = date.getWidth() - date.getPaddingLeft() - date.getPaddingRight();
+        if (avail <= 0 || date.getText() == null) return;
+        android.text.TextPaint p = new android.text.TextPaint(date.getPaint());
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
+        float full = p.measureText(date.getText().toString());
+        float sp = full <= avail ? 15f : Math.max(11f, 15f * avail / full);
+        float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics());
+        if (Math.abs(date.getTextSize() - px) > 0.5f) date.post(() -> date.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp));
+    }
+
     private TextView infoText(float sp, int color) {
         TextView t = new TextView(this);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
@@ -376,32 +429,34 @@ public class MainActivity extends Activity {
 
     /** "Clear · Feels like 32°F · Freezing · UV 0 low · Humidity 65%" */
     private String detailLine() {
-        StringBuilder sb = new StringBuilder();
-        if (store.weatherOn() && store.weatherTime() > 0) {
-            sb.append(conditionWord());
-            if (store.feels() > -999) {
-                sb.append(" · Feels like ").append(Math.round(store.feels()))
-                        .append(store.weatherFahrenheit() ? "°F" : "°C");
-            }
-            for (String tag : feelTags()) sb.append(" · ").append(tag);
-            if (store.uv() >= 0) sb.append(" · UV ").append(Math.round(store.uv())).append(' ').append(uvLevel(store.uv()));
-            if (store.humidity() >= 0) sb.append(" · Humidity ").append(store.humidity()).append('%');
-        }
-        return sb.toString();
+        if (!store.weatherOn() || store.weatherTime() <= 0) return "";
+        List<String> parts = new ArrayList<>();
+        parts.add(conditionWord());
+        if (store.feels() > -999) parts.add(getString(R.string.detail_feels_like, temperature(store.feels())));
+        parts.addAll(feelTags());
+        if (store.uv() >= 0) parts.add(getString(R.string.detail_uv, Math.round(store.uv()), uvLevel(store.uv())));
+        if (store.humidity() >= 0) parts.add(getString(R.string.detail_humidity, store.humidity()));
+        return TextUtils.join(getString(R.string.detail_separator), parts);
+    }
+
+    /** "13°C" or "55°F". */
+    private String temperature(float t) {
+        return getString(store.weatherFahrenheit() ? R.string.temp_f : R.string.temp_c, Math.round(t));
     }
 
     private String conditionWord() {
         int c = store.weatherCode();
         boolean night = "night".equals(phaseNow());
-        if (c == 0) return night ? "Clear" : "Sunny";
-        if (c <= 2) return "Partly cloudy";
-        if (c == 3) return "Cloudy";
-        if (c == 45 || c == 48) return "Foggy";
-        if (c >= 51 && c <= 57) return "Drizzling";
-        if (c >= 61 && c <= 67 || c >= 80 && c <= 82) return "Raining";
-        if (c >= 71 && c <= 77 || c == 85 || c == 86) return "Snowing";
-        if (c >= 95) return "Stormy";
-        return "Cloudy";
+        int id;
+        if (c == 0) id = night ? R.string.cond_clear : R.string.cond_sunny;
+        else if (c <= 2) id = R.string.cond_partly_cloudy;
+        else if (c == 45 || c == 48) id = R.string.cond_foggy;
+        else if (c >= 51 && c <= 57) id = R.string.cond_drizzling;
+        else if (c >= 61 && c <= 67 || c >= 80 && c <= 82) id = R.string.cond_raining;
+        else if (c >= 71 && c <= 77 || c == 85 || c == 86) id = R.string.cond_snowing;
+        else if (c >= 95) id = R.string.cond_stormy;
+        else id = R.string.cond_cloudy;
+        return getString(id);
     }
 
     /** Extra warnings: Windy, Heatwave, Freezing, Very humid, High UV. */
@@ -411,34 +466,37 @@ public class MainActivity extends Activity {
         float feels = store.feels(), wind = store.wind(), gust = store.gust();
         float windFast = f ? 20 : 32, gustFast = f ? 35 : 56;      // mph / km/h
         if (wind >= windFast || gust >= gustFast) {
-            t.add("Windy " + Math.round(Math.max(wind, 0)) + (f ? " mph" : " km/h"));
+            String speed = getString(f ? R.string.speed_mph : R.string.speed_kmh, Math.round(Math.max(wind, 0)));
+            t.add(getString(R.string.tag_windy, speed));
         }
         if (feels > -999) {
             float c = f ? (feels - 32) * 5 / 9 : feels;
-            if (c >= 38) t.add("Heatwave");
-            else if (c >= 32) t.add("Very hot");
-            else if (c <= -10) t.add("Bitter cold");
-            else if (c <= 0) t.add("Freezing");
+            if (c >= 38) t.add(getString(R.string.tag_heatwave));
+            else if (c >= 32) t.add(getString(R.string.tag_very_hot));
+            else if (c <= -10) t.add(getString(R.string.tag_bitter_cold));
+            else if (c <= 0) t.add(getString(R.string.tag_freezing));
         }
-        if (store.humidity() >= 85) t.add("Very humid");
+        if (store.humidity() >= 85) t.add(getString(R.string.tag_very_humid));
         return t;
     }
 
-    private static String uvLevel(float uv) {
-        return uv < 3 ? "low" : uv < 6 ? "moderate" : uv < 8 ? "high" : uv < 11 ? "very high" : "extreme";
+    private String uvLevel(float uv) {
+        return getString(uv < 3 ? R.string.uv_low : uv < 6 ? R.string.uv_moderate : uv < 8 ? R.string.uv_high
+                : uv < 11 ? R.string.uv_very_high : R.string.uv_extreme);
     }
 
     private String greeting() {
         int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
+        return getString(h < 5 ? R.string.greet_night : h < 12 ? R.string.greet_morning
+                : h < 17 ? R.string.greet_afternoon : h < 22 ? R.string.greet_evening : R.string.greet_night);
     }
 
     /** "Living room · Wi-Fi good · 98 MB today · Sleep in 20 min" */
     private void updateStatusLine() {
-        String net = networkSummary();
-        if (wifiPillText != null) wifiPillText.setText(net.isEmpty() ? "Network" : net);
+        int net = networkState();
+        if (wifiPillText != null) wifiPillText.setText(networkLabel(net));
         if (wifiPillIcon != null) {
-            int lvl = net.equals("Offline") ? -1 : net.equals("Ethernet") ? 3 : Math.max(0, wifiLevel());
+            int lvl = net == NET_OFFLINE ? -1 : net == NET_ETHERNET ? 3 : Math.max(0, wifiLevel());
             IconDrawable d = new IconDrawable(IconDrawable.WIFI, lvl);
             View pill = (View) wifiPillIcon.getParent();
             if (pill != null && pill.isFocused()) d.setColor(0xFF15151A);
@@ -449,22 +507,37 @@ public class MainActivity extends Activity {
         long left = store.sleepAt() - System.currentTimeMillis();
         boolean sleeping = store.sleepAt() != 0 && left > 0;
         statusView.setVisibility(sleeping ? View.VISIBLE : View.GONE);
-        if (sleeping) statusView.setText("Sleep in " + Math.max(1, (left + 59_999) / 60_000) + " min");
+        if (sleeping) statusView.setText(getString(R.string.status_sleep_in, (int) Math.max(1, (left + 59_999) / 60_000)));
     }
 
-    private String networkSummary() {
+    private static final int NET_UNKNOWN = 0, NET_OFFLINE = 1, NET_ETHERNET = 2, NET_WIFI = 3,
+            NET_WIFI_GOOD = 4, NET_WIFI_WEAK = 5, NET_ONLINE = 6;
+
+    private int networkState() {
         try {
             ConnectivityManager cm = getSystemService(ConnectivityManager.class);
             NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            if (c == null) return "Offline";
-            if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+            if (c == null) return NET_OFFLINE;
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return NET_ETHERNET;
             if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                 int lvl = wifiLevel();
-                return lvl < 0 ? "Wi-Fi" : lvl >= 2 ? "Wi-Fi good" : "Wi-Fi weak";
+                return lvl < 0 ? NET_WIFI : lvl >= 2 ? NET_WIFI_GOOD : NET_WIFI_WEAK;
             }
-            return "Online";
+            return NET_ONLINE;
         } catch (Exception e) {
-            return "";
+            return NET_UNKNOWN;
+        }
+    }
+
+    private String networkLabel(int state) {
+        switch (state) {
+            case NET_OFFLINE: return getString(R.string.net_offline);
+            case NET_ETHERNET: return getString(R.string.net_ethernet);
+            case NET_WIFI: return getString(R.string.net_wifi);
+            case NET_WIFI_GOOD: return getString(R.string.net_wifi_good);
+            case NET_WIFI_WEAK: return getString(R.string.net_wifi_weak);
+            case NET_ONLINE: return getString(R.string.net_online);
+            default: return getString(R.string.pill_network);
         }
     }
 
@@ -493,7 +566,7 @@ public class MainActivity extends Activity {
             int kind = WeatherIcon.fromCode(store.weatherCode());
             if (kind == WeatherIcon.CLEAR && "night".equals(phaseNow())) kind = WeatherIcon.MOON;
             weatherIcon.setImageDrawable(new WeatherIcon(kind));
-            weatherTemp.setText(Math.round(store.weatherTemp()) + (store.weatherFahrenheit() ? "°F" : "°C"));
+            weatherTemp.setText(temperature(store.weatherTemp()));
             weatherPlace.setText(store.weatherPlace());
             weatherRow.setVisibility(View.VISIBLE);
         }
@@ -508,10 +581,10 @@ public class MainActivity extends Activity {
                 if (store.weatherLat().isEmpty()) {
                     String q = java.net.URLEncoder.encode(store.weatherCity(), "UTF-8");
                     org.json.JSONObject g = new org.json.JSONObject(httpGet(
-                            "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + q));
+                            "https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + Lang.geocodingLanguage() + "&name=" + q));
                     org.json.JSONArray res = g.optJSONArray("results");
                     if (res == null || res.length() == 0) {
-                        runOnUiThread(() -> toast("Weather: couldn't find \"" + store.weatherCity() + "\""));
+                        runOnUiThread(() -> toast(getString(R.string.toast_weather_not_found, store.weatherCity())));
                         return;
                     }
                     org.json.JSONObject r = res.getJSONObject(0);
@@ -585,8 +658,10 @@ public class MainActivity extends Activity {
                     } catch (Exception ignored) { }
                 }
             } catch (Exception ignored) { }
-            final String t = (total >= 1L << 30 ? String.format(Locale.US, "%.1f GB", total / (double) (1L << 30))
-                    : String.format(Locale.US, "%.0f MB", total / (double) (1L << 20))) + " today";
+            final String amount = total >= 1L << 30
+                    ? getString(R.string.data_gb, String.format(Locale.getDefault(), "%.1f", total / (double) (1L << 30)))
+                    : getString(R.string.data_mb, String.format(Locale.getDefault(), "%.0f", total / (double) (1L << 20)));
+            final String t = getString(R.string.data_today, amount);
             runOnUiThread(() -> { dataToday = t; updateStatusLine(); });
         }).start();
     }
@@ -596,14 +671,14 @@ public class MainActivity extends Activity {
     private View pills() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(pill(new IconDrawable(IconDrawable.INPUT), "Inputs", null, this::inputsDialog));
-        homePill = pill(new IconDrawable(IconDrawable.HOME), "Home", null, this::openGoogleHomePanel);
+        row.addView(pill(new IconDrawable(IconDrawable.INPUT), getString(R.string.pill_inputs), null, this::inputsDialog));
+        homePill = pill(new IconDrawable(IconDrawable.HOME), getString(R.string.pill_home), null, this::openGoogleHomePanel);
         row.addView(homePill);
-        LinearLayout wifi = pill(new IconDrawable(IconDrawable.WIFI, wifiLevel()), "Wi-Fi", null, this::networkDialog);
+        LinearLayout wifi = pill(new IconDrawable(IconDrawable.WIFI, wifiLevel()), getString(R.string.net_wifi), null, this::networkDialog);
         wifiPillIcon = (ImageView) wifi.getChildAt(0);
         wifiPillText = (TextView) wifi.getChildAt(1);
         row.addView(wifi);
-        settingsPill = pill(new IconDrawable(IconDrawable.GEAR), "Settings", null, this::openPanel);
+        settingsPill = pill(new IconDrawable(IconDrawable.GEAR), getString(R.string.pill_settings), null, this::openPanel);
         row.addView(settingsPill);
         return row;
     }
@@ -804,7 +879,7 @@ public class MainActivity extends Activity {
             if (tag instanceof TextView) ((TextView) tag).setVisibility(has ? View.VISIBLE : View.INVISIBLE);
             if (has) {
                 if (favorite) {
-                    titleView.setText(moving ? "◀  Move " + a.label + "  ▶" : a.label);
+                    titleView.setText(moving ? getString(R.string.move_title, a.label) : a.label);
                     scroll.smoothScrollTo(0, 0);
                 } else {
                     glideTo(v);
@@ -1091,7 +1166,7 @@ public class MainActivity extends Activity {
     private void launch(String pkg) {
         Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
         if (i == null) i = pm.getLaunchIntentForPackage(pkg);
-        if (i == null) { toast("Can't open this app"); return; }
+        if (i == null) { toast(getString(R.string.toast_cant_open_app)); return; }
         store.pushRecent(pkg);
         safeStart(i);
     }
@@ -1099,34 +1174,35 @@ public class MainActivity extends Activity {
     private void appMenu(App a) {
         List<String> favs = store.favorites();
         boolean fav = favs.contains(a.pkg);
-        List<String> opts = new ArrayList<>();
-        opts.add(fav ? "Remove from favourites" : "Add to favourites");
-        if (fav) opts.add("Move");
-        opts.add("Rename");
-        opts.add("Hide");
-        opts.add("App info");
+        // Each entry is a string id: it names the action and gives its label.
+        List<Integer> opts = new ArrayList<>();
+        opts.add(fav ? R.string.menu_remove_favorite : R.string.menu_add_favorite);
+        if (fav) opts.add(R.string.menu_move);
+        opts.add(R.string.menu_rename);
+        opts.add(R.string.menu_hide);
+        opts.add(R.string.menu_app_info);
+        String[] labels = new String[opts.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = getString(opts.get(i));
         new AlertDialog.Builder(this).setTitle(a.label)
-                .setItems(opts.toArray(new String[0]), (d, w) -> {
+                .setItems(labels, (d, w) -> {
                     List<String> f = store.favorites();
-                    switch (opts.get(w)) {
-                        case "Add to favourites": f.add(a.pkg); store.setFavorites(f); break;
-                        case "Remove from favourites": f.remove(a.pkg); store.setFavorites(f); break;
-                        case "Move":
-                            movePkg = a.pkg;
-                            toast("Left / Right to move, OK when done");
-                            break;
-                        case "Rename":
-                            textDialog("Rename " + a.label, a.label, "Leave empty to reset",
-                                    s -> { store.setLabel(a.pkg, s); rebuild(); });
-                            return;
-                        case "Hide":
-                            List<String> h = store.hidden(); h.add(a.pkg); store.setHidden(h);
-                            f.remove(a.pkg); store.setFavorites(f);
-                            toast(a.label + " hidden. Settings → Hidden apps brings it back.");
-                            break;
-                        case "App info":
-                            safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg)));
-                            return;
+                    int action = opts.get(w);
+                    if (action == R.string.menu_add_favorite) { f.add(a.pkg); store.setFavorites(f); }
+                    else if (action == R.string.menu_remove_favorite) { f.remove(a.pkg); store.setFavorites(f); }
+                    else if (action == R.string.menu_move) {
+                        movePkg = a.pkg;
+                        toast(getString(R.string.toast_move_hint));
+                    } else if (action == R.string.menu_rename) {
+                        textDialog(getString(R.string.title_rename_app, a.label), a.label, getString(R.string.hint_rename_app),
+                                s -> { store.setLabel(a.pkg, s); rebuild(); });
+                        return;
+                    } else if (action == R.string.menu_hide) {
+                        List<String> h = store.hidden(); h.add(a.pkg); store.setHidden(h);
+                        f.remove(a.pkg); store.setFavorites(f);
+                        toast(getString(R.string.toast_app_hidden, a.label));
+                    } else if (action == R.string.menu_app_info) {
+                        safeStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.pkg)));
+                        return;
                     }
                     String keep = a.pkg;
                     rebuild();
@@ -1152,7 +1228,7 @@ public class MainActivity extends Activity {
         String custom = store.inputName(info.getId());
         if (custom != null) return custom;
         CharSequence l = info.loadLabel(this);
-        return l != null ? l.toString() : "Input";
+        return l != null ? l.toString() : getString(R.string.input_default);
     }
 
     private void inputsDialog() {
@@ -1160,12 +1236,12 @@ public class MainActivity extends Activity {
         if (inputs.isEmpty()) { launch("com.tcl.tv"); return; }
         String[] names = new String[inputs.size()];
         for (int i = 0; i < names.length; i++) names[i] = inputLabel(inputs.get(i));
-        new AlertDialog.Builder(this).setTitle("Inputs")
+        new AlertDialog.Builder(this).setTitle(R.string.title_inputs)
                 .setItems(names, (d, w) -> {
                     Intent i = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(inputs.get(w).getId()));
                     try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { launch("com.tcl.tv"); }
                 })
-                .setNeutralButton("Rename", (d, w) -> renameInputs())
+                .setNeutralButton(R.string.menu_rename, (d, w) -> renameInputs())
                 .show();
     }
 
@@ -1173,39 +1249,50 @@ public class MainActivity extends Activity {
         List<TvInputInfo> inputs = hdmiInputs();
         String[] names = new String[inputs.size()];
         for (int i = 0; i < names.length; i++) names[i] = inputLabel(inputs.get(i));
-        new AlertDialog.Builder(this).setTitle("Rename which input?")
+        new AlertDialog.Builder(this).setTitle(R.string.title_rename_which_input)
                 .setItems(names, (d, w) -> {
                     TvInputInfo info = inputs.get(w);
-                    textDialog("Name for " + info.loadLabel(this), inputLabel(info), "e.g. PS5, Cable box",
+                    textDialog(getString(R.string.title_input_name, info.loadLabel(this)), inputLabel(info), getString(R.string.hint_input_name),
                             s -> store.setInputName(info.getId(), s));
                 }).show();
     }
 
     private void networkDialog() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Connection: ").append(networkSummary()).append('\n');
+        List<String> lines = new ArrayList<>();
+        lines.add(getString(R.string.net_connection, networkLabel(networkState())));
         try {
             android.net.wifi.WifiInfo info = getApplicationContext()
                     .getSystemService(android.net.wifi.WifiManager.class).getConnectionInfo();
             if (info != null && info.getRssi() > -127) {
-                sb.append("Signal: ").append(Math.max(0, Math.min(100, 2 * (info.getRssi() + 100)))).append("%\n");
-                sb.append("Link speed: ").append(info.getLinkSpeed()).append(" Mbps\n");
+                lines.add(getString(R.string.net_signal, Math.max(0, Math.min(100, 2 * (info.getRssi() + 100)))));
+                lines.add(getString(R.string.net_link_speed, info.getLinkSpeed()));
                 int f = info.getFrequency();
-                if (f > 0) sb.append("Band: ").append(f >= 4900 ? "5 GHz" : "2.4 GHz").append('\n');
+                if (f > 0) lines.add(getString(R.string.net_band, getString(f >= 4900 ? R.string.band_5ghz : R.string.band_24ghz)));
             }
         } catch (Exception ignored) { }
-        if (dataToday != null) sb.append("Used: ").append(dataToday).append('\n');
-        new AlertDialog.Builder(this).setTitle("Network").setMessage(sb.toString().trim())
-                .setPositiveButton("Wi-Fi settings", (d, w) -> safeStart(new Intent(Settings.ACTION_WIFI_SETTINGS)))
-                .setNegativeButton("Close", null).show();
+        if (dataToday != null) lines.add(getString(R.string.net_used, dataToday));
+        new AlertDialog.Builder(this).setTitle(R.string.title_network).setMessage(TextUtils.join("\n", lines))
+                .setPositiveButton(R.string.btn_wifi_settings, (d, w) -> safeStart(new Intent(Settings.ACTION_WIFI_SETTINGS)))
+                .setNegativeButton(R.string.btn_close, null).show();
     }
 
     // ================================================================== settings panel
 
+    /** A row of the settings panel. Rows are found again by id, never by their (translated) label. */
     private static final class Item {
-        final String label; final Runnable action; final boolean header;
-        Item(String label, Runnable action) { this.label = label; this.action = action; this.header = action == null; }
+        final int id; final String label; final Runnable action; final boolean header;
+        Item(int id, String label, Runnable action) {
+            this.id = id; this.label = label; this.action = action; this.header = action == null;
+        }
+        static Item header(String label) { return new Item(0, label, null); }
     }
+
+    private static final int SET_WEATHER = 1, SET_CITY = 2, SET_UNITS = 3, SET_CLOCK = 4, SET_LANGUAGE = 5,
+            SET_UPLOAD = 6, SET_BACKGROUND = 7, SET_LIVE_SCENE = 8, SET_HIDDEN = 9, SET_RENAME_INPUTS = 10,
+            SET_SOUNDS = 11, SET_SLEEP = 12, SET_SCREENSAVER = 13, SET_TV_SETTINGS = 14, SET_HOME_BUTTON = 15,
+            SET_GOOGLE_HOME = 16, SET_ABOUT = 17;
+
+    private String onOff(boolean on) { return getString(on ? R.string.value_on : R.string.value_off); }
 
     private void openPanel() {
         closePanel();
@@ -1225,54 +1312,61 @@ public class MainActivity extends Activity {
         sv.addView(list);
 
         TextView title = new TextView(this);
-        title.setText("Settings");
+        title.setText(R.string.settings_title);
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         title.setPadding(dp(14), 0, 0, dp(6));
         list.addView(title);
 
         boolean wOn = store.weatherOn();
+        String[] clockFormats = getResources().getStringArray(R.array.clock_formats);
         Item[] items = {
-                new Item("Weather & info", null),
-                new Item("Weather: " + (wOn ? "On" : "Off"), () -> {
+                Item.header(getString(R.string.header_weather_info)),
+                new Item(SET_WEATHER, getString(R.string.set_weather, onOff(wOn)), () -> {
                     if (!wOn && store.weatherCity().isEmpty()) { askCity(); return; }
                     store.setWeatherOn(!wOn); store.setWeather(0, 0, 0); reopen();
                 }),
-                new Item("City: " + (store.weatherCity().isEmpty() ? "not set" : store.weatherCity()), this::askCity),
-                new Item("Units: " + (store.weatherFahrenheit() ? "°F" : "°C"), () -> {
+                new Item(SET_CITY, getString(R.string.set_city,
+                        store.weatherCity().isEmpty() ? getString(R.string.value_not_set) : store.weatherCity()), this::askCity),
+                new Item(SET_UNITS, getString(R.string.set_units,
+                        getString(store.weatherFahrenheit() ? R.string.unit_f : R.string.unit_c)), () -> {
                     store.setWeatherFahrenheit(!store.weatherFahrenheit()); store.setWeather(0, 0, 0); reopen();
                 }),
-                new Item("Clock: " + new String[]{"12-hour", "24-hour", "12-hour, no AM/PM"}[Math.max(0, Math.min(2, store.timeFormat()))],
+                new Item(SET_CLOCK, getString(R.string.set_clock, clockFormats[Math.max(0, Math.min(2, store.timeFormat()))]),
                         () -> { store.setTimeFormat((store.timeFormat() + 1) % 3); reopen(); }),
-                new Item("Home screen", null),
-                new Item("Upload picture from phone", () -> { closePanel(); uploadDialog(); }),
-                new Item("Background picture: " + (store.background().isEmpty() ? "Forest" : store.background()), () -> { closePanel(); backgroundDialog(); }),
-                new Item("Live scene: " + (store.liveScene() ? "Time + weather" : "Always snowfall"),
+                Item.header(getString(R.string.header_home_screen)),
+                new Item(SET_LANGUAGE, getString(R.string.set_language, Lang.settingsValue(this)),
+                        this::languageDialog),
+                new Item(SET_UPLOAD, getString(R.string.set_upload), () -> { closePanel(); uploadDialog(); }),
+                new Item(SET_BACKGROUND, getString(R.string.set_background,
+                        store.background().isEmpty() ? getString(R.string.value_forest) : store.background()),
+                        () -> { closePanel(); backgroundDialog(); }),
+                new Item(SET_LIVE_SCENE, getString(R.string.set_live_scene,
+                        getString(store.liveScene() ? R.string.value_time_weather : R.string.value_always_snow)),
                         () -> { store.setLiveScene(!store.liveScene()); reopen(); }),
-                new Item("Hidden apps", this::hiddenDialog),
-                new Item("Rename inputs", this::renameInputs),
-                new Item("Navigation sounds: " + (store.sounds() ? "On" : "Off"),
+                new Item(SET_HIDDEN, getString(R.string.set_hidden_apps), this::hiddenDialog),
+                new Item(SET_RENAME_INPUTS, getString(R.string.set_rename_inputs), this::renameInputs),
+                new Item(SET_SOUNDS, getString(R.string.set_nav_sounds, onOff(store.sounds())),
                         () -> { store.setSounds(!store.sounds()); reopen(); }),
-                new Item("TV", null),
-                new Item(sleepLabel(), this::sleepDialog),
-                new Item("Screensaver", () -> {
+                Item.header(getString(R.string.header_tv)),
+                new Item(SET_SLEEP, sleepLabel(), this::sleepDialog),
+                new Item(SET_SCREENSAVER, getString(R.string.set_screensaver), () -> {
                     Intent i = new Intent(Settings.ACTION_DREAM_SETTINGS);
                     safeStart(pm.resolveActivity(i, 0) != null ? i : new Intent(Settings.ACTION_DISPLAY_SETTINGS));
                 }),
-                new Item("TV settings", () -> safeStart(new Intent(Settings.ACTION_SETTINGS))),
-                new Item("Home button setup", this::homeSetupDialog),
-                new Item("Open Google TV home", this::openGoogleHome),
-                new Item("About Lumen", () -> new AlertDialog.Builder(this).setTitle("Lumen 2.0")
-                        .setMessage("A clean home screen for Google TV.\nDeveloped by Ponkoj Shill.\n\n"
-                                + "Long-press OK on an app to add it to favourites, move, rename or hide it.\n"
-                                + "Internet is used only for the optional weather.")
-                        .setPositiveButton("OK", null).show()),
+                new Item(SET_TV_SETTINGS, getString(R.string.set_tv_settings), () -> safeStart(new Intent(Settings.ACTION_SETTINGS))),
+                new Item(SET_HOME_BUTTON, getString(R.string.set_home_button), this::homeSetupDialog),
+                new Item(SET_GOOGLE_HOME, getString(R.string.set_open_google_home), this::openGoogleHome),
+                new Item(SET_ABOUT, getString(R.string.set_about), () -> new AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.about_title, versionName()))
+                        .setMessage(R.string.about_message)
+                        .setPositiveButton(R.string.btn_ok, null).show()),
         };
         View first = null;
         for (Item it : items) {
             if (it.header) {
                 TextView h = new TextView(this);
-                h.setText(it.label.toUpperCase(Locale.ROOT));
+                h.setText(it.label.toUpperCase(Locale.getDefault()));
                 h.setTextColor(0x80FFFFFF);
                 h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 h.setLetterSpacing(0.12f);
@@ -1296,9 +1390,10 @@ public class MainActivity extends Activity {
                 if (has) g.setStroke(dp(2), Color.WHITE);
                 v.setBackground(g);
             });
+            row.setTag(it.id);
             row.setOnClickListener(v -> it.action.run());
-            if (it.label.equals(lastPanelItem)) first = row;
-            if (first == null && lastPanelItem == null) first = row;
+            if (it.id == lastPanelId) first = row;
+            if (first == null && lastPanelId == 0) first = row;
             list.addView(row);
         }
         overlay.addView(sv, new FrameLayout.LayoutParams(dp(400), -1, Gravity.END));
@@ -1310,39 +1405,94 @@ public class MainActivity extends Activity {
             f.requestFocus();
             sv.scrollTo(0, Math.max(0, f.getTop() - dp(200)));
         });
-        if (lastPanelItem == null) {
+        if (lastPanelId == 0) {
             sv.setTranslationX(dp(400));
             sv.animate().translationX(0).setDuration(220).start();
         }
-        lastPanelItem = null;
+        lastPanelId = 0;
     }
 
-    private String lastPanelItem;
+    /** The settings row to select when the panel is drawn again (0 = the first row). */
+    private int lastPanelId;
 
     /** Re-draw the panel after a change, keeping the selected row. */
     private void reopen() {
         View f = getCurrentFocus();
-        lastPanelItem = f instanceof TextView ? ((TextView) f).getText().toString() : null;
+        Object tag = f != null ? f.getTag() : null;
+        lastPanelId = tag instanceof Integer ? (Integer) tag : 0;
         rebuild();
-        // the label may have changed: match by its first word(s) before the colon
-        if (lastPanelItem != null && lastPanelItem.contains(":")) {
-            String key = lastPanelItem.substring(0, lastPanelItem.indexOf(':'));
-            lastPanelItem = matchPrefix(key);
-        }
         openPanel();
     }
 
-    private String matchPrefix(String key) {
-        if (key.startsWith("Weather")) return "Weather: " + (store.weatherOn() ? "On" : "Off");
-        if (key.startsWith("City")) return "City: " + (store.weatherCity().isEmpty() ? "not set" : store.weatherCity());
-        if (key.startsWith("Units")) return "Units: " + (store.weatherFahrenheit() ? "°F" : "°C");
-        if (key.startsWith("Room")) return "Room name: " + store.roomName();
-        if (key.startsWith("Clock"))
-            return "Clock: " + new String[]{"12-hour", "24-hour", "12-hour, no AM/PM"}[Math.max(0, Math.min(2, store.timeFormat()))];
-        if (key.startsWith("Data")) return "Data used today: " + (store.showDataUsage() ? "Shown" : "Hidden");
-        if (key.startsWith("Live scene")) return "Live scene: " + (store.liveScene() ? "Time + weather" : "Always snowfall");
-        if (key.startsWith("Navigation")) return "Navigation sounds: " + (store.sounds() ? "On" : "Off");
-        return null;
+    private String versionName() {
+        try { return pm.getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+    }
+
+    /**
+     * Settings → Language. First "System language (Français)", greyed out when Lumen has no
+     * translation for the TV's language; then the translations, each named in its own language.
+     */
+    private void languageDialog() {
+        final String[] tags = Lang.translations(this);
+        final boolean systemOk = Lang.systemTranslation(this) != null;
+        final int first = 2;                                   // rows: system, header, translations...
+        String chosen = store.language();
+        int checked = 0;
+        if (!chosen.isEmpty() || !systemOk) {
+            String eff = Lang.effective(this);
+            for (int i = 0; i < tags.length; i++) if (tags[i].equals(eff)) checked = first + i;
+        }
+        String systemName = Lang.nativeName(Lang.systemLocale());
+        CharSequence systemRow = getString(R.string.language_system, systemName);
+        if (!systemOk) {
+            String note = getString(R.string.language_not_translated);
+            android.text.SpannableString two = new android.text.SpannableString(systemRow + "\n" + note);
+            two.setSpan(new android.text.style.RelativeSizeSpan(0.8f), systemRow.length() + 1, two.length(), 0);
+            systemRow = two;
+        }
+        final CharSequence systemLabel = systemRow;
+        android.widget.BaseAdapter adapter = new android.widget.BaseAdapter() {
+            public int getCount() { return first + tags.length; }
+            public Object getItem(int pos) { return pos; }
+            public long getItemId(int pos) { return pos; }
+            public int getViewTypeCount() { return 2; }
+            public int getItemViewType(int pos) { return pos == 1 ? 1 : 0; }
+            public boolean areAllItemsEnabled() { return false; }
+            public boolean isEnabled(int pos) { return pos >= first || (pos == 0 && systemOk); }
+            public View getView(int pos, View convert, ViewGroup parent) {
+                if (pos == 1) {
+                    TextView h = convert instanceof TextView && !(convert instanceof android.widget.CheckedTextView)
+                            ? (TextView) convert : new TextView(MainActivity.this);
+                    h.setText(R.string.header_translations);
+                    h.setAllCaps(true);
+                    h.setLetterSpacing(0.08f);
+                    h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                    h.setTextColor(0x99FFFFFF);
+                    h.setPadding(dp(24), dp(16), dp(24), dp(4));
+                    return h;
+                }
+                TextView row = convert != null ? (TextView) convert : choiceRow(parent.getContext());
+                row.setText(pos == 0 ? systemLabel : Lang.nativeName(tags[pos - first]));
+                row.setEnabled(isEnabled(pos));
+                return row;
+            }
+        };
+        new AlertDialog.Builder(this).setTitle(R.string.title_language)
+                .setSingleChoiceItems(adapter, checked, (d, w) -> {
+                    if (!adapter.isEnabled(w)) return;
+                    d.dismiss();
+                    String tag = w == 0 ? Lang.SYSTEM : tags[w - first];
+                    if (tag.equals(store.language())) return;
+                    String before = Lang.effective(this);
+                    store.setLanguage(tag);
+                    if (!Lang.effective(this).equals(before)) {
+                        store.setWeatherLocation("", "", "");   // place name again, in the new language
+                        store.setWeather(0, 0, 0);
+                    }
+                    panelAfterRecreate = SET_LANGUAGE;
+                    recreate();
+                })
+                .setNegativeButton(R.string.btn_cancel, null).show();
     }
 
     private void closePanel() {
@@ -1353,13 +1503,13 @@ public class MainActivity extends Activity {
     }
 
     private void askCity() {
-        textDialog("Your city", store.weatherCity(), "e.g. Reno, London, Dhaka", s -> {
+        textDialog(getString(R.string.title_city), store.weatherCity(), getString(R.string.hint_city), s -> {
             String c = s.trim();
             store.setWeatherCity(c);
             store.setWeatherLocation("", "", "");
             store.setWeather(0, 0, 0);
             store.setWeatherOn(!c.isEmpty());
-            lastPanelItem = "City: " + (c.isEmpty() ? "not set" : c);
+            lastPanelId = SET_CITY;
             rebuild();
             openPanel();
         });
@@ -1367,7 +1517,7 @@ public class MainActivity extends Activity {
 
     private void hiddenDialog() {
         List<String> hidden = store.hidden();
-        if (hidden.isEmpty()) { toast("No hidden apps"); return; }
+        if (hidden.isEmpty()) { toast(getString(R.string.toast_no_hidden)); return; }
         String[] names = new String[hidden.size()];
         for (int i = 0; i < names.length; i++) {
             String l = store.label(hidden.get(i));
@@ -1375,7 +1525,7 @@ public class MainActivity extends Activity {
             catch (Exception e) { l = hidden.get(i); }
             names[i] = l;
         }
-        new AlertDialog.Builder(this).setTitle("Select an app to show it again")
+        new AlertDialog.Builder(this).setTitle(R.string.title_unhide)
                 .setItems(names, (d, w) -> {
                     List<String> h = store.hidden(); h.remove(hidden.get(w)); store.setHidden(h); rebuild();
                 }).show();
@@ -1383,13 +1533,18 @@ public class MainActivity extends Activity {
 
     private String sleepLabel() {
         long left = store.sleepAt() - System.currentTimeMillis();
-        return store.sleepAt() == 0 || left <= 0 ? "Sleep timer" : "Sleep timer · " + Math.max(1, (left + 59_999) / 60_000) + " min left";
+        return store.sleepAt() == 0 || left <= 0 ? getString(R.string.set_sleep_timer)
+                : getString(R.string.set_sleep_left, (int) Math.max(1, (left + 59_999) / 60_000));
     }
 
     private void sleepDialog() {
-        String[] opts = {"Off", "15 minutes", "30 minutes", "60 minutes", "90 minutes", "120 minutes"};
         int[] mins = {0, 15, 30, 60, 90, 120};
-        new AlertDialog.Builder(this).setTitle("Sleep timer").setItems(opts, (d, w) -> {
+        String[] opts = new String[mins.length];
+        for (int i = 0; i < mins.length; i++) {
+            opts[i] = mins[i] == 0 ? getString(R.string.sleep_off)
+                    : getResources().getQuantityString(R.plurals.sleep_option, mins[i], mins[i]);
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.title_sleep).setItems(opts, (d, w) -> {
             AlarmManager am = getSystemService(AlarmManager.class);
             PendingIntent pi = PendingIntent.getBroadcast(this, 0, new Intent(this, SleepReceiver.class),
                     PendingIntent.FLAG_IMMUTABLE);
@@ -1400,7 +1555,7 @@ public class MainActivity extends Activity {
                 long at = System.currentTimeMillis() + mins[w] * 60_000L;
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
                 store.setSleepAt(at);
-                toast("TV will sleep in " + mins[w] + " minutes");
+                toast(getResources().getQuantityString(R.plurals.toast_sleep, mins[w], mins[w]));
             }
             closePanel();
             updateStatusLine();
@@ -1409,11 +1564,11 @@ public class MainActivity extends Activity {
 
     private void homeSetupDialog() {
         boolean on = HomeButtonService.instance != null;
-        new AlertDialog.Builder(this).setTitle("Home button")
-                .setMessage(on ? "The remote's Home button opens Lumen."
-                        : "To make the remote's Home button open Lumen, turn on \"Lumen - Home button\" in Accessibility settings.")
-                .setPositiveButton("Accessibility settings", (d, w) -> safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                .setNegativeButton("Close", null).show();
+        new AlertDialog.Builder(this).setTitle(R.string.title_home_button)
+                .setMessage(on ? getString(R.string.home_button_on)
+                        : getString(R.string.home_button_off, getString(R.string.a11y_label)))
+                .setPositiveButton(R.string.btn_accessibility_settings, (d, w) -> safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton(R.string.btn_close, null).show();
     }
 
     /** Google Home panel (lights and other smart devices), part of Google TV's dreamx app. */
@@ -1426,7 +1581,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent("android.app.action.OPEN_NOTIFICATION_HANDLER_PANEL")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception e2) {
-                toast("Google Home panel isn't available on this TV");
+                toast(getString(R.string.toast_google_home_panel_missing));
             }
         }
     }
@@ -1435,7 +1590,7 @@ public class MainActivity extends Activity {
         store.setGoogleHomeBypassUntil(System.currentTimeMillis() + 5 * 60_000L);
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .setPackage("com.google.android.apps.tv.launcherx");
-        if (pm.resolveActivity(i, 0) != null) safeStart(i); else toast("Google TV home not found");
+        if (pm.resolveActivity(i, 0) != null) safeStart(i); else toast(getString(R.string.toast_google_home_missing));
     }
 
     // ================================================================== wallpaper
@@ -1606,7 +1761,7 @@ public class MainActivity extends Activity {
     /** Shows the address to open on a phone; the page there sends a photo straight to the TV. */
     private void uploadDialog() {
         String ip = tvAddress();
-        if (ip == null) { toast("Connect the TV to Wi-Fi first"); return; }
+        if (ip == null) { toast(getString(R.string.toast_connect_wifi)); return; }
         String url = "http://" + ip + ":" + UploadServer.PORT;
         TextView big = new TextView(this);
         big.setText(url);
@@ -1615,7 +1770,7 @@ public class MainActivity extends Activity {
         big.setGravity(Gravity.CENTER);
         big.setPadding(dp(24), dp(16), dp(24), dp(8));
         TextView how = new TextView(this);
-        how.setText("On your phone (on the same Wi-Fi), open this address in the browser, choose a photo and tap Send to TV.\n\nWaiting for a picture…");
+        how.setText(R.string.upload_instructions);
         how.setTextColor(0xCCFFFFFF);
         how.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         how.setGravity(Gravity.CENTER);
@@ -1624,14 +1779,14 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.addView(big);
         box.addView(how);
-        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Upload picture from phone").setView(box)
-                .setNegativeButton("Done", null).create();
-        uploadServer = new UploadServer(backgroundsDir(), f -> runOnUiThread(() -> {
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle(R.string.title_upload).setView(box)
+                .setNegativeButton(R.string.btn_done, null).create();
+        uploadServer = new UploadServer(this, backgroundsDir(), f -> runOnUiThread(() -> {
             store.setBackground(f.getName());
             graded.clear();
             sceneKey = null;
             applyScene();
-            how.setText("Got it! \"" + f.getName() + "\" is your background now.\nSend another, or press Done.");
+            how.setText(getString(R.string.upload_received, f.getName()));
         }));
         uploadServer.start();
         dlg.setOnDismissListener(d -> {
@@ -1644,12 +1799,13 @@ public class MainActivity extends Activity {
     private void backgroundDialog() {
         List<String> files = backgroundFiles();
         List<String> names = new ArrayList<>();
-        names.add("Misty forest (built in)");
+        names.add(getString(R.string.bg_builtin));
         names.addAll(files);
         int current = files.indexOf(store.background()) + 1;
         java.io.File dir = backgroundsDir();
-        if (files.isEmpty()) toast("Add your own pictures to " + (dir != null ? dir.getAbsolutePath() : "the backgrounds folder"));
-        new AlertDialog.Builder(this).setTitle("Background picture")
+        if (files.isEmpty()) toast(getString(R.string.toast_add_pictures,
+                dir != null ? dir.getAbsolutePath() : getString(R.string.bg_folder_fallback)));
+        new AlertDialog.Builder(this).setTitle(R.string.title_background)
                 .setSingleChoiceItems(names.toArray(new String[0]), current, (d, w) -> {
                     store.setBackground(w == 0 ? "" : files.get(w - 1));
                     d.dismiss();
@@ -1658,7 +1814,7 @@ public class MainActivity extends Activity {
                     applyScene();
                     if (firstFocus != null) firstFocus.post(firstFocus::requestFocus);
                 })
-                .setNegativeButton("Close", null).show();
+                .setNegativeButton(R.string.btn_close, null).show();
     }
 
     /** The misty forest photo (CC0, Jay Mantri via Pexels) re-lit for the time of day and weather. */
@@ -1754,8 +1910,8 @@ public class MainActivity extends Activity {
         box.setPadding(dp(24), dp(8), dp(24), 0);
         box.addView(e);
         AlertDialog dlg = new AlertDialog.Builder(this).setTitle(title).setView(box)
-                .setPositiveButton("Save", (d, w) -> r.onText(e.getText().toString()))
-                .setNegativeButton("Cancel", null).show();
+                .setPositiveButton(R.string.btn_save, (d, w) -> r.onText(e.getText().toString()))
+                .setNegativeButton(R.string.btn_cancel, null).show();
         e.setOnEditorActionListener((v, action, ev) -> {
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             return true;
@@ -1766,7 +1922,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
-            toast("Couldn't open that");
+            toast(getString(R.string.toast_couldnt_open));
         }
     }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The translations Lumen offers in Settings → Language, in this order.
+         To add one: create res/values-xx/strings.xml and add "xx" here.
+         tools/check-translations.py fails the build if this list and the values-xx folders differ. -->
+    <string-array name="translations" translatable="false">
+        <item>en</item>
+        <item>fr</item>
+        <item>es</item>
+        <item>it</item>
+        <item>de</item>
+    </string-array>
+</resources>

@@ -8,6 +8,11 @@ JAR="$SDK/platforms/android-30/android.jar"
 export JAVA_HOME="$(ls -d '/c/Program Files/Microsoft/'jdk-17* | head -1)"
 export PATH="$JAVA_HOME/bin:$PATH"
 
+# No text written in the code, every translation complete (needs Python 3).
+PY="$(command -v python3 || command -v python || true)"
+if [ -n "$PY" ]; then "$PY" tools/check-strings.py && "$PY" tools/check-translations.py
+else echo "Python not found: skipping the text and translation checks"; fi
+
 rm -rf build && mkdir -p build/res build/classes build/dex
 
 "$BT/aapt2.exe" compile --dir res -o build/res.zip

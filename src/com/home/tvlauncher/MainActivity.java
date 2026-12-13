@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
     private LinearLayout weatherRow;
     private View favoritesTray, firstFocus, settingsPill;
     private View panel;
+    /** The pill Up lands on from the favourites: Home when this TV has it, else Inputs. */
     private View homePill;
     private String dataToday;
     private ImageView bgView;
@@ -395,6 +396,12 @@ public class MainActivity extends Activity {
         return row;
     }
 
+    /** The first intent some activity on this TV can open, or the last one. */
+    private Intent firstAvailable(Intent... intents) {
+        for (Intent i : intents) if (getPackageManager().resolveActivity(i, 0) != null) return i;
+        return intents[intents.length - 1];
+    }
+
     private void fitDate(TextView date) {
         int avail = date.getWidth() - date.getPaddingLeft() - date.getPaddingRight();
         if (avail <= 0 || date.getText() == null) return;
@@ -671,9 +678,14 @@ public class MainActivity extends Activity {
     private View pills() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(pill(new IconDrawable(IconDrawable.INPUT), getString(R.string.pill_inputs), null, this::inputsDialog));
-        homePill = pill(new IconDrawable(IconDrawable.HOME), getString(R.string.pill_home), null, this::openGoogleHomePanel);
-        row.addView(homePill);
+        View inputs = pill(new IconDrawable(IconDrawable.INPUT), getString(R.string.pill_inputs), null, this::inputsDialog);
+        row.addView(inputs);
+        homePill = inputs;
+        // Home opens Google TV's smart-home panel; TVs without it (Android TV, NVIDIA Shield...) get no Home pill.
+        if (getPackageManager().resolveActivity(smartHomeIntent(), 0) != null) {
+            homePill = pill(new IconDrawable(IconDrawable.HOME), getString(R.string.pill_home), null, this::openGoogleHomePanel);
+            row.addView(homePill);
+        }
         LinearLayout wifi = pill(new IconDrawable(IconDrawable.WIFI, wifiLevel()), getString(R.string.net_wifi), null, this::networkDialog);
         wifiPillIcon = (ImageView) wifi.getChildAt(0);
         wifiPillText = (TextView) wifi.getChildAt(1);
@@ -1350,13 +1362,18 @@ public class MainActivity extends Activity {
                         () -> { store.setSounds(!store.sounds()); reopen(); }),
                 Item.header(getString(R.string.header_tv)),
                 new Item(SET_SLEEP, sleepLabel(), this::sleepDialog),
-                new Item(SET_SCREENSAVER, getString(R.string.set_screensaver), () -> {
-                    Intent i = new Intent(Settings.ACTION_DREAM_SETTINGS);
-                    safeStart(pm.resolveActivity(i, 0) != null ? i : new Intent(Settings.ACTION_DISPLAY_SETTINGS));
-                }),
+                new Item(SET_SCREENSAVER, getString(R.string.set_screensaver), () -> safeStart(firstAvailable(
+                        new Intent(Settings.ACTION_DREAM_SETTINGS),
+                        // Android TV Settings (NVIDIA Shield...) has the screen but no public action for it
+                        new Intent().setClassName("com.android.tv.settings",
+                                "com.android.tv.settings.device.display.daydream.DaydreamActivity"),
+                        new Intent(Settings.ACTION_DISPLAY_SETTINGS),
+                        new Intent(Settings.ACTION_SETTINGS)))),
                 new Item(SET_TV_SETTINGS, getString(R.string.set_tv_settings), () -> safeStart(new Intent(Settings.ACTION_SETTINGS))),
                 new Item(SET_HOME_BUTTON, getString(R.string.set_home_button), this::homeSetupDialog),
-                new Item(SET_GOOGLE_HOME, getString(R.string.set_open_google_home), this::openGoogleHome),
+                // Only on Google TV: Android TV (NVIDIA Shield...) has no Google TV home to go back to
+                googleTvHomeIntent() == null ? null
+                        : new Item(SET_GOOGLE_HOME, getString(R.string.set_open_google_home), this::openGoogleHome),
                 new Item(SET_ABOUT, getString(R.string.set_about), () -> new AlertDialog.Builder(this)
                         .setTitle(getString(R.string.about_title, versionName()))
                         .setMessage(R.string.about_message)
@@ -1364,6 +1381,7 @@ public class MainActivity extends Activity {
         };
         View first = null;
         for (Item it : items) {
+            if (it == null) continue;
             if (it.header) {
                 TextView h = new TextView(this);
                 h.setText(it.label.toUpperCase(Locale.getDefault()));
@@ -1572,10 +1590,13 @@ public class MainActivity extends Activity {
     }
 
     /** Google Home panel (lights and other smart devices), part of Google TV's dreamx app. */
+    private static Intent smartHomeIntent() {
+        return new Intent("com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME");
+    }
+
     private void openGoogleHomePanel() {
         try {
-            startActivity(new Intent("com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(smartHomeIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
             try {
                 startActivity(new Intent("android.app.action.OPEN_NOTIFICATION_HANDLER_PANEL")
@@ -1586,11 +1607,18 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openGoogleHome() {
-        store.setGoogleHomeBypassUntil(System.currentTimeMillis() + 5 * 60_000L);
+    /** Google TV's own home screen, or null on TVs that don't have it. */
+    private Intent googleTvHomeIntent() {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .setPackage("com.google.android.apps.tv.launcherx");
-        if (pm.resolveActivity(i, 0) != null) safeStart(i); else toast(getString(R.string.toast_google_home_missing));
+        return getPackageManager().resolveActivity(i, 0) != null ? i : null;
+    }
+
+    private void openGoogleHome() {
+        Intent i = googleTvHomeIntent();
+        if (i == null) { toast(getString(R.string.toast_google_home_missing)); return; }
+        store.setGoogleHomeBypassUntil(System.currentTimeMillis() + 5 * 60_000L);
+        safeStart(i);
     }
 
     // ================================================================== wallpaper

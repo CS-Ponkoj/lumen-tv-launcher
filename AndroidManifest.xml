@@ -28,6 +28,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Google TV's smart-home panel, behind the Home pill -->
+        <intent>
+            <action android:name="com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME" />
+        </intent>
+        <!-- Google TV's own home screen, for Settings → Open Google TV home -->
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <!-- Android TV Settings: its screensaver screen has no public action -->
+        <package android:name="com.android.tv.settings" />
     </queries>
 
     <application
